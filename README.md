@@ -10,7 +10,7 @@ A robust, efficient Stream Deck plugin for triggering Keyboard Maestro macros on
 
 ## Installation
 
-1.  Download the latest release (`com.kat.keyboardmaestro-kat.streamDeckPlugin`).
+1.  Download the latest release (`com.kat.keyboardmaestro-kat.streamDeckPlugin`). Folder [dist] (https://github.com/juangrukat/keyboardmaestro-via-Stream-Deck/blob/main/dist/com.kat.keyboardmaestro-kat.streamDeckPlugin)
 2.  Double-click the file to install it into Stream Deck.
 3.  **Permissions**: When you first run it, macOS may ask for permission to control "Keyboard Maestro Engine" or "System Events". Click **Allow**.
 
