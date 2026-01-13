@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8" />
+    <title>Keyboard Maestro Macro Settings</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            padding: 10px;
+            margin: 0;
+            background: #2d2d2d;
+            color: #d8d8d8;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 12px;
+        }
+
+        input[type="text"],
+        select {
+            width: 100%;
+            padding: 5px;
+            background: #3d3d3d;
+            color: #d8d8d8;
+            border: 1px solid #555;
+            border-radius: 3px;
+            font-size: 12px;
+            box-sizing: border-box;
+        }
+
+        input[type="text"]:focus,
+        select:focus {
+            outline: none;
+            border-color: #0070f3;
+        }
+
+        input[type="text"]::placeholder {
+            color: #888;
+        }
+
+        .filter-container {
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="filter-container">
+        <label for="filterInput">Filter Macros:</label>
+        <input type="text" id="filterInput" placeholder="Type to filter..." />
+    </div>
+
+    <div>
+        <label for="macroSelect">Select Macro:</label>
+        <select id="macroSelect">
+            <option value="">Loading macros...</option>
+        </select>
+        <div>
+            <label for="macroParam">Parameter (Optional):</label>
+            <input type="text" id="macroParam" placeholder="e.g. My Argument" />
+        </div>
+
+        <script>
+            var websocket = null;
+            var uuid = null;
+            var actionInfo = {};
+            var settings = {};
+            var allMacros = []; // Store all macros for filtering
+
+            function connectElgatoStreamDeckSocket(inPort, inUUID, inRegisterEvent, inInfo, inActionInfo) {
+                uuid = inUUID;
+                actionInfo = JSON.parse(inActionInfo);
+                var info = JSON.parse(inInfo);
+
+                if (actionInfo && actionInfo.payload && actionInfo.payload.settings) {
+                    settings = actionInfo.payload.settings;
+                }
+
+                // Restore settings to UI
+                if (document.getElementById('macroParam')) {
+                    document.getElementById('macroParam').value = settings.param || "";
+                }
+
+                websocket = new WebSocket('ws://127.0.0.1:' + inPort);
+
+                websocket.onopen = function () {
+                    var json = {
+                        event: inRegisterEvent,
+                        uuid: inUUID
+                    };
+
+                    websocket.send(JSON.stringify(json));
+
+                    // Request macro list from plugin
+                    sendToPlugin({ msg: 'refreshmacrolist' });
+                };
+
+                websocket.onerror = function (evt) {
+                    console.error('WebSocket error:', evt);
+                };
+
+                websocket.onclose = function (evt) {
+                    // WebSocket closed
+                };
+
+                websocket.onmessage = function (evt) {
+                    try {
+                        var jsonObj = JSON.parse(evt.data);
+                        var event = jsonObj.event;
+                        var payload = jsonObj.payload;
+
+                        if (event === 'sendToPropertyInspector') {
+                            if (payload && payload.groups) {
+                                populateMacroList(payload.groups);
+                            }
+                        }
+                    } catch (error) {
+                        console.error('Error parsing message:', error);
+                    }
+                };
+            }
+
+            function sendToPlugin(payload) {
+                if (websocket && websocket.readyState === 1) {
+                    const json = {
+                        action: actionInfo.action,
+                        event: 'sendToPlugin',
+                        context: uuid,
+                        payload: payload
+                    };
+                    websocket.send(JSON.stringify(json));
+                }
+            }
+
+            function saveSettings(newSettings) {
+                settings = Object.assign(settings, newSettings);
+
+                if (websocket && websocket.readyState === 1) {
+                    const json = {
+                        event: 'setSettings',
+                        context: uuid,
+                        payload: settings
+                    };
+                    websocket.send(JSON.stringify(json));
+                }
+            }
+
+            function populateMacroList(groups) {
+                // Store all macros for filtering
+                allMacros = [];
+                groups.forEach(function (group) {
+                    if (group.macros && Array.isArray(group.macros)) {
+                        allMacros = allMacros.concat(group.macros);
+                    }
+                });
+
+                // Render with current filter
+                renderMacroList();
+            }
+
+            function renderMacroList(filterText) {
+                var select = document.getElementById('macroSelect');
+                if (!select) {
+                    return;
+                }
+
+                // Clear existing options
+                select.innerHTML = '';
+
+                // Add placeholder
+                var placeholder = document.createElement('option');
+                placeholder.value = '';
+                placeholder.textContent = 'Choose a macro...';
+                select.appendChild(placeholder);
+
+                // Filter macros if filter text provided
+                var filteredMacros = allMacros;
+                if (filterText && filterText.trim() !== '') {
+                    var lowerFilter = filterText.toLowerCase();
+                    filteredMacros = allMacros.filter(function (macro) {
+                        return macro.name.toLowerCase().indexOf(lowerFilter) !== -1;
+                    });
+                }
+
+                // Add filtered macros to dropdown
+                filteredMacros.forEach(function (macro) {
+                    var option = document.createElement('option');
+                    option.value = macro.uid;
+                    option.textContent = macro.name;
+                    select.appendChild(option);
+                });
+
+                // Restore previously selected value if it exists in filtered list
+                if (settings.uid) {
+                    var optionExists = filteredMacros.some(function (macro) {
+                        return macro.uid === settings.uid;
+                    });
+                    if (optionExists) {
+                        select.value = settings.uid;
+                    }
+                }
+            }
+
+            // Handle macro selection and filtering
+            document.addEventListener('DOMContentLoaded', function () {
+                var select = document.getElementById('macroSelect');
+                var filterInput = document.getElementById('filterInput');
+                var paramInput = document.getElementById('macroParam');
+
+                // Handle macro selection
+                if (select) {
+                    select.addEventListener('change', function (event) {
+                        var selectedUid = event.target.value;
+                        var selectedOption = event.target.selectedOptions[0];
+                        var selectedName = selectedOption ? selectedOption.textContent : '';
+
+                        saveSettings({
+                            uid: selectedUid,
+                            label: selectedName
+                        });
+                    });
+                }
+
+                // Handle filter input
+                if (filterInput) {
+                    filterInput.addEventListener('input', function (event) {
+                        var filterText = event.target.value;
+                        renderMacroList(filterText);
+                    });
+                }
+
+                // Handle parameter input
+                if (paramInput) {
+                    paramInput.addEventListener('input', function (event) {
+                        saveSettings({
+                            param: event.target.value
+                        });
+                    });
+                }
+            });
+        </script>
+</body>
+
+</html>

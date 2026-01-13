@@ -1,0 +1,47 @@
+{
+    "Name": "Keyboard Maestro",
+    "Version": "1.0.3.0",
+    "Author": "Kat Studios",
+    "Actions": [
+        {
+            "Name": "Keyboard Maestro Macro",
+            "UUID": "com.kat.keyboardmaestro-kat.macro",
+            "Icon": "imgs/actions/macro/icon",
+            "Tooltip": "Execute a Keyboard Maestro macro",
+            "PropertyInspectorPath": "ui/keyboard-maestro-macro.html",
+            "Controllers": [
+                "Keypad"
+            ],
+            "States": [
+                {
+                    "Image": "imgs/actions/macro/key",
+                    "TitleAlignment": "middle"
+                }
+            ]
+        }
+    ],
+    "Category": "Keyboard Maestro",
+    "CategoryIcon": "imgs/plugin/category-icon",
+    "CodePath": "bin/plugin.js",
+    "Description": "Control Keyboard Maestro macros from Stream Deck",
+    "Icon": "imgs/plugin/marketplace",
+    "SDKVersion": 2,
+    "Software": {
+        "MinimumVersion": "6.9"
+    },
+    "OS": [
+        {
+            "Platform": "mac",
+            "MinimumVersion": "12"
+        }
+    ],
+    "Nodejs": {
+        "Version": "20"
+    },
+    "ApplicationsToMonitor": {
+        "mac": [
+            "com.stairways.keyboardmaestro.engine"
+        ]
+    },
+    "UUID": "com.kat.keyboardmaestro-kat"
+}
